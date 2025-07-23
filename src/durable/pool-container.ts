@@ -2,7 +2,7 @@ import { Container, ContainerOptions, StopParams } from '@cloudflare/containers'
 
 export class PoolContainer extends Container<Env> {
 	defaultPort = 8080;
-	sleepAfter = '5m';
+	sleepAfter = '30s';
 
 	constructor(ctx: DurableObjectState, env: Env, options?: ContainerOptions) {
 		super(ctx, env, options);
@@ -11,6 +11,7 @@ export class PoolContainer extends Container<Env> {
 	async init(managerId: string): Promise<void> {
 		this.ctx.storage.put('manager', managerId);
 		await super.startAndWaitForPorts();
+		await this.keepAlive();
 	}
 
 	async clearKeepAlive() {
@@ -27,19 +28,28 @@ export class PoolContainer extends Container<Env> {
 
 	override async onStart() {
 		console.log('Container started', this.ctx.id.toString());
-		await this.keepAlive();
 	}
 
 	override async onStop(stopParams: StopParams) {
 		console.log('Container shut down', stopParams, this.ctx.id.toString());
-		const manager = await this.getPoolManager();
-		await manager.reportStopped(this.ctx.id.toString());
+		try {
+			const manager = await this.getPoolManager();
+			await manager.reportStopped(this.ctx.id.toString());
+		} finally {
+			// ensure deleted
+			await this.destroy();
+		}
 	}
 
 	override async onError(error: unknown) {
 		console.log('Container error:', error, this.ctx.id.toString());
-		const manager = await this.getPoolManager();
-		await manager.reportStopped(this.ctx.id.toString());
+		try {
+			const manager = await this.getPoolManager();
+			await manager.reportStopped(this.ctx.id.toString());
+		} finally {
+			// ensure deleted
+			await this.destroy();
+		}
 	}
 
 	override async fetch(request: Request): Promise<Response> {
