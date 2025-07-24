@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "84cd6af3-0882-49c3-a16d-d770a7d957b3",
+  "id": "266bffee-f2af-4354-8d2f-fa411130228a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "containers": {
@@ -27,8 +27,7 @@
           "type": "integer",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false,
-          "default": "'\"2025-07-24T08:39:39.627Z\"'"
+          "autoincrement": false
         },
         "releasedAt": {
           "name": "releasedAt",

@@ -3,11 +3,11 @@ import { DrizzleDurableObject } from '../extensions';
 import * as schema from './db/schema';
 import migrations from './db/drizzle/migrations.js';
 import { ContainerStatus } from './db/schema';
-import { eq, count } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 
-const TARGET_INSTANCES = 3;
-const BATCH_SIZE = 1;
-const ALARM_DELAY = 5_000;
+const TARGET_INSTANCES = 30;
+const BATCH_SIZE = 10;
+const ALARM_DELAY = 10_000;
 
 @Browsable()
 export class PoolManager extends DrizzleDurableObject<typeof schema, Env> {
@@ -33,7 +33,13 @@ export class PoolManager extends DrizzleDurableObject<typeof schema, Env> {
 		}
 	}
 
-	async getInstance(location?: DurableObjectLocationHint): Promise<string> {
+	async getInstance({
+		location,
+		maxLifetimeInSeconds,
+	}: {
+		location?: DurableObjectLocationHint;
+		maxLifetimeInSeconds?: number;
+	}): Promise<string> {
 		const db = await this.getDb();
 		const instance = await db.query.containers.findFirst({
 			columns: { id: true },
@@ -48,7 +54,10 @@ export class PoolManager extends DrizzleDurableObject<typeof schema, Env> {
 			containerId = await this.startContainer(location);
 		}
 
-		await db.update(schema.containers).set({ status: ContainerStatus.RELEASED, releasedAt: new Date() }).where(eq(schema.containers.id, containerId));
+		await db
+			.update(schema.containers)
+			.set({ status: ContainerStatus.RELEASED, releasedAt: new Date() })
+			.where(eq(schema.containers.id, containerId));
 
 		if (!(await this.ctx.storage.getAlarm())) {
 			console.log('Setting alarm');
@@ -59,6 +68,10 @@ export class PoolManager extends DrizzleDurableObject<typeof schema, Env> {
 		const container = this.env.POOL_CONTAINER.get(id);
 		await container.clearKeepAlive();
 
+		if (maxLifetimeInSeconds) {
+			await container.setMaxLifetime(maxLifetimeInSeconds);
+		}
+
 		return container.id.toString();
 	}
 
@@ -68,7 +81,7 @@ export class PoolManager extends DrizzleDurableObject<typeof schema, Env> {
 
 	private async maintainPool() {
 		const db = await this.getDb();
-		const availableContainers= await db.$count(schema.containers, eq(schema.containers.status, ContainerStatus.POOL));
+		const availableContainers = await db.$count(schema.containers, eq(schema.containers.status, ContainerStatus.POOL));
 
 		if (availableContainers >= TARGET_INSTANCES) {
 			return;
@@ -93,6 +106,7 @@ export class PoolManager extends DrizzleDurableObject<typeof schema, Env> {
 			await db.insert(schema.containers).values({
 				id: containerId.toString(),
 				status: ContainerStatus.POOL,
+				startedAt: new Date(),
 			});
 			const endTime = performance.now();
 			const duration = endTime - startTime;

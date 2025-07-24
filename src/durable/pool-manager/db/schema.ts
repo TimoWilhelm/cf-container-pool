@@ -8,6 +8,6 @@ export enum ContainerStatus {
 export const containers = sqliteTable('containers', {
 	id: text('id').primaryKey(),
 	status: integer('status').notNull().default(ContainerStatus.POOL),
-	startedAt: integer({ mode: 'timestamp_ms' }).notNull().default(new Date()),
+	startedAt: integer({ mode: 'timestamp_ms' }).notNull(),
 	releasedAt: integer({ mode: 'timestamp_ms' })
 });

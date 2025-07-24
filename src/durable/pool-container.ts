@@ -14,6 +14,11 @@ export class PoolContainer extends Container<Env> {
 		await this.keepAlive();
 	}
 
+	async setMaxLifetime(durationInSeconds: number) {
+		this.deleteSchedules('destroy');
+		await this.schedule(durationInSeconds, 'destroy');
+	}
+
 	async clearKeepAlive() {
 		this.deleteSchedules('keepAlive');
 	}

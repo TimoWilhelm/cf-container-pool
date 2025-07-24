@@ -1,5 +1,5 @@
 import journal from './meta/_journal.json';
-import m0000 from './0000_lush_sugar_man.sql';
+import m0000 from './0000_remarkable_prism.sql';
 
   export default {
     journal,

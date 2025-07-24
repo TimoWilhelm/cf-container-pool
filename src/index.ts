@@ -61,6 +61,7 @@ app.openapi(
 					'application/json': {
 						schema: z.object({
 							location: z.enum(['wnam', 'enam', 'sam', 'weur', 'eeur', 'apac', 'oc', 'afr', 'me']).optional(),
+							maxLifetimeInSeconds: z.number().int().min(1).max(3600).optional(),
 						}),
 					},
 				},
@@ -80,11 +81,11 @@ app.openapi(
 		},
 	}),
 	async (c) => {
-		const { location } = c.req.valid('json');
+		const { location, maxLifetimeInSeconds } = c.req.valid('json');
 
 		const id = c.env.POOL_MANAGER.idFromName(location ?? 'default');
 		const stub = c.env.POOL_MANAGER.get(id, { locationHint: location });
-		const instance = await stub.getInstance(location);
+		const instance = await stub.getInstance({ location, maxLifetimeInSeconds });
 
 		return c.json({
 			id: instance,
@@ -92,7 +93,7 @@ app.openapi(
 	}
 );
 
-app.all("/studio", (c) => {
+app.all('/studio', (c) => {
 	return studio(c.req.raw, c.env.POOL_MANAGER, {});
 });
 
