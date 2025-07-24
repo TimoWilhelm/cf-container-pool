@@ -41,5 +41,12 @@
 				"name": "POOL_CONTAINER"
 			}
 		]
-	}
+	},
+	"rules": [
+		{
+			"globs": ["**/*.sql"],
+			"type": "Text",
+			"fallthrough": true
+		}
+	]
 }

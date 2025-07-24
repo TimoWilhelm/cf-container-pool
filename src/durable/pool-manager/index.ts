@@ -1,17 +1,24 @@
-import { DurableObject } from 'cloudflare:workers';
+import { Browsable } from '@outerbase/browsable-durable-object';
+import { DrizzleDurableObject } from '../extensions';
+import * as schema from './db/schema';
+import migrations from './db/drizzle/migrations.js';
+import { ContainerStatus } from './db/schema';
+import { eq, count } from 'drizzle-orm';
 
 const TARGET_INSTANCES = 3;
 const BATCH_SIZE = 1;
 const ALARM_DELAY = 5_000;
 
-export class PoolManager extends DurableObject<Env> {
+@Browsable()
+export class PoolManager extends DrizzleDurableObject<typeof schema, Env> {
+	protected readonly schema = schema;
+	protected readonly migrations = migrations;
+
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
 
-		this.ctx.storage.sql.exec('CREATE TABLE IF NOT EXISTS containers (id TEXT PRIMARY KEY);');
-
 		this.ctx.blockConcurrencyWhile(async () => {
-			console.log('Seting Alarm');
+			console.log('Setting Alarm');
 			await this.ctx.storage.deleteAlarm();
 			await this.ctx.storage.setAlarm(Date.now());
 		});
@@ -19,24 +26,29 @@ export class PoolManager extends DurableObject<Env> {
 
 	async reportStopped(id: string) {
 		console.log(`Report Stopped container: ${id}`);
-		this.ctx.storage.sql.exec(`DELETE FROM containers WHERE id = ?`, id);
+		const db = await this.getDb();
+		await db.delete(schema.containers).where(eq(schema.containers.id, id));
 		if (!(await this.ctx.storage.getAlarm())) {
 			await this.ctx.storage.setAlarm(Date.now() + ALARM_DELAY);
 		}
 	}
 
-	async getInstance() {
-		const { done, value } = this.ctx.storage.sql.exec<{ id: string }>(`SELECT id FROM containers LIMIT 1`).next();
+	async getInstance(location?: DurableObjectLocationHint): Promise<string> {
+		const db = await this.getDb();
+		const instance = await db.query.containers.findFirst({
+			columns: { id: true },
+			where: eq(schema.containers.status, ContainerStatus.POOL),
+		});
 
 		let containerId;
 
-		if (!done) {
-			containerId = value.id;
+		if (instance) {
+			containerId = instance.id;
 		} else {
-			containerId = await this.startContainer();
+			containerId = await this.startContainer(location);
 		}
 
-		this.ctx.storage.sql.exec(`DELETE FROM containers WHERE id = ?`, containerId);
+		await db.update(schema.containers).set({ status: ContainerStatus.RELEASED, releasedAt: new Date() }).where(eq(schema.containers.id, containerId));
 
 		if (!(await this.ctx.storage.getAlarm())) {
 			console.log('Setting alarm');
@@ -55,13 +67,14 @@ export class PoolManager extends DurableObject<Env> {
 	}
 
 	private async maintainPool() {
-		const { count } = this.ctx.storage.sql.exec<{ count: number }>(`SELECT COUNT(*) as count FROM containers`).one();
+		const db = await this.getDb();
+		const availableContainers= await db.$count(schema.containers, eq(schema.containers.status, ContainerStatus.POOL));
 
-		if (count >= TARGET_INSTANCES) {
+		if (availableContainers >= TARGET_INSTANCES) {
 			return;
 		}
 
-		const num = Math.min(TARGET_INSTANCES - count, BATCH_SIZE);
+		const num = Math.min(TARGET_INSTANCES - availableContainers, BATCH_SIZE);
 		await Promise.all(new Array(num).fill(0).map(() => this.startContainer()));
 
 		await this.ctx.storage.setAlarm(Date.now() + ALARM_DELAY);
@@ -76,7 +89,11 @@ export class PoolManager extends DurableObject<Env> {
 			const container = this.env.POOL_CONTAINER.get(containerId, { locationHint: location });
 			const startTime = performance.now();
 			await container.init(this.ctx.id.toString());
-			await this.ctx.storage.sql.exec(`INSERT INTO containers (id) VALUES (?)`, containerId.toString());
+			const db = await this.getDb();
+			await db.insert(schema.containers).values({
+				id: containerId.toString(),
+				status: ContainerStatus.POOL,
+			});
 			const endTime = performance.now();
 			const duration = endTime - startTime;
 

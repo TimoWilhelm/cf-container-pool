@@ -2,6 +2,7 @@ import { createRoute, OpenAPIHono } from '@hono/zod-openapi';
 import { basicAuth } from 'hono/basic-auth';
 import { prettyJSON } from 'hono/pretty-json';
 import z from 'zod';
+import { studio } from '@outerbase/browsable-durable-object';
 
 export { PoolManager } from './durable/pool-manager';
 export { PoolContainer } from './durable/pool-container';
@@ -81,15 +82,19 @@ app.openapi(
 	async (c) => {
 		const { location } = c.req.valid('json');
 
-		const id = c.env.POOL_MANAGER.idFromName(location ?? "default");
-		const stub = c.env.POOL_MANAGER.get(id);
-		const instance = await stub.getInstance();
+		const id = c.env.POOL_MANAGER.idFromName(location ?? 'default');
+		const stub = c.env.POOL_MANAGER.get(id, { locationHint: location });
+		const instance = await stub.getInstance(location);
 
 		return c.json({
 			id: instance,
 		});
 	}
 );
+
+app.all("/studio", (c) => {
+	return studio(c.req.raw, c.env.POOL_MANAGER, {});
+});
 
 export default {
 	fetch(request, env) {
