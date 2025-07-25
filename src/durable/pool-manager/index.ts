@@ -18,7 +18,6 @@ export class PoolManager extends DrizzleDurableObject<typeof schema, Env> {
 		super(ctx, env);
 
 		this.ctx.blockConcurrencyWhile(async () => {
-			console.log('Setting Alarm');
 			await this.ctx.storage.deleteAlarm();
 			await this.ctx.storage.setAlarm(Date.now());
 		});
@@ -60,7 +59,6 @@ export class PoolManager extends DrizzleDurableObject<typeof schema, Env> {
 			.where(eq(schema.containers.id, containerId));
 
 		if (!(await this.ctx.storage.getAlarm())) {
-			console.log('Setting alarm');
 			await this.ctx.storage.setAlarm(Date.now() + ALARM_DELAY);
 		}
 

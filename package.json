@@ -11,7 +11,7 @@
 		"db": "drizzle-kit generate --config .//src/durable/pool-manager/db/drizzle-config.ts"
 	},
 	"devDependencies": {
-		"@cloudflare/containers": "^0.0.24",
+		"@cloudflare/containers": "^0.0.25",
 		"@cloudflare/vitest-pool-workers": "^0.8.53",
 		"@types/node": "^24.1.0",
 		"drizzle-kit": "^0.31.4",
