@@ -5,14 +5,14 @@ import migrations from './db/drizzle/migrations.js';
 import { ContainerStatus } from './db/schema';
 import { eq } from 'drizzle-orm';
 
-const TARGET_INSTANCES = 30;
-const BATCH_SIZE = 10;
-const ALARM_DELAY = 10_000;
-
 @Browsable()
 export class PoolManager extends DrizzleDurableObject<typeof schema, Env> {
 	protected readonly schema = schema;
 	protected readonly migrations = migrations;
+
+	private readonly TARGET_INSTANCES = parseInt(this.env.POOL_TARGET_INSTANCES, 10);
+	private readonly BATCH_SIZE = parseInt(this.env.POOL_BATCH_SIZE, 10);
+	private readonly ALARM_DELAY = parseInt(this.env.POOL_BATCH_SPACING_IN_SECONDS, 10) * 1_000;
 
 	constructor(ctx: DurableObjectState, env: Env) {
 		super(ctx, env);
@@ -28,7 +28,7 @@ export class PoolManager extends DrizzleDurableObject<typeof schema, Env> {
 		const db = await this.getDb();
 		await db.delete(schema.containers).where(eq(schema.containers.id, id));
 		if (!(await this.ctx.storage.getAlarm())) {
-			await this.ctx.storage.setAlarm(Date.now() + ALARM_DELAY);
+			await this.ctx.storage.setAlarm(Date.now() + this.ALARM_DELAY);
 		}
 	}
 
@@ -59,12 +59,15 @@ export class PoolManager extends DrizzleDurableObject<typeof schema, Env> {
 			.where(eq(schema.containers.id, containerId));
 
 		if (!(await this.ctx.storage.getAlarm())) {
-			await this.ctx.storage.setAlarm(Date.now() + ALARM_DELAY);
+			await this.ctx.storage.setAlarm(Date.now() + this.ALARM_DELAY);
 		}
 
 		const id = this.env.POOL_CONTAINER.idFromString(containerId);
 		const container = this.env.POOL_CONTAINER.get(id);
 		await container.clearKeepAlive();
+
+		// TODO: Debug call
+		await container.debugWriteData("Hello from PoolManager");
 
 		if (maxLifetimeInSeconds) {
 			await container.setMaxLifetime(maxLifetimeInSeconds);
@@ -81,14 +84,14 @@ export class PoolManager extends DrizzleDurableObject<typeof schema, Env> {
 		const db = await this.getDb();
 		const availableContainers = await db.$count(schema.containers, eq(schema.containers.status, ContainerStatus.POOL));
 
-		if (availableContainers >= TARGET_INSTANCES) {
+		if (availableContainers >= this.TARGET_INSTANCES) {
 			return;
 		}
 
-		const num = Math.min(TARGET_INSTANCES - availableContainers, BATCH_SIZE);
+		const num = Math.min(this.TARGET_INSTANCES - availableContainers, this.BATCH_SIZE);
 		await Promise.all(new Array(num).fill(0).map(() => this.startContainer()));
 
-		await this.ctx.storage.setAlarm(Date.now() + ALARM_DELAY);
+		await this.ctx.storage.setAlarm(Date.now() + this.ALARM_DELAY);
 	}
 
 	async startContainer(location?: DurableObjectLocationHint) {

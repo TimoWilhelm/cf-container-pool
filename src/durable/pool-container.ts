@@ -63,7 +63,22 @@ export class PoolContainer extends Container<Env> {
 			return new Response('Forbidden', { status: 403 });
 		}
 
-		return super.fetch(request);
+		return super.containerFetch(request, this.defaultPort);
+	}
+
+	override async containerFetch(requestOrUrl: Request | string | URL, portOrInit?: number | RequestInit, portParam?: number): Promise<never> {
+		throw new Error('use fetch instead of containerFetch');
+	}
+
+	async debugWriteData(data: string) {
+		super.containerFetch(
+			new Request('https://example.com/admin/update-text', {
+				method: 'POST',
+				body: data,
+				headers: { 'Content-Type': 'text/plain' },
+			})
+		);
+
 	}
 
 	private async getPoolManager() {

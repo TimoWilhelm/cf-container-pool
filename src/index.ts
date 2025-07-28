@@ -97,6 +97,14 @@ app.all('/studio', (c) => {
 	return studio(c.req.raw, c.env.POOL_MANAGER, {});
 });
 
+app.all('/container/:id', (c) => {
+	const containerId = c.req.param('id');
+
+	const id = c.env.POOL_CONTAINER.idFromString(containerId);
+	const container = c.env.POOL_CONTAINER.get(id);
+	return container.fetch(c.req.raw);
+});
+
 export default {
 	fetch(request, env) {
 		return app.fetch(request, env);

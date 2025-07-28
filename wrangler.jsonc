@@ -10,6 +10,11 @@
 	"observability": {
 		"enabled": true,
 	},
+	"vars": {
+		"POOL_TARGET_INSTANCES": "30",
+		"POOL_BATCH_SIZE": "10",
+		"POOL_BATCH_SPACING_IN_SECONDS": "10",
+	},
 	"containers": [
 		{
 			"class_name": "PoolContainer",
