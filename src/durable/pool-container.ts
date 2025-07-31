@@ -31,6 +31,11 @@ export class PoolContainer extends Container<Env> {
 		}
 	}
 
+	override async destroy() {
+		this.deleteSchedules('keepAlive');
+		await super.destroy();
+	}
+
 	override async onStart() {
 		console.log('Container started', this.ctx.id.toString());
 	}
