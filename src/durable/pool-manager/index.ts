@@ -32,6 +32,22 @@ export class PoolManager extends DrizzleDurableObject<typeof schema, Env> {
 		}
 	}
 
+	async reportRunning(id: string) {
+		const db = await this.getDb();
+		// if container is not in db (orphaned) destroy
+		const instance = await db.query.containers.findFirst({
+			columns: { id: true },
+			where: eq(schema.containers.id, id),
+		});
+
+		if (!instance) {
+			console.log(`Orphaned container: ${id}, destroying`);
+			const containerId = this.env.POOL_CONTAINER.idFromString(id);
+			const container = this.env.POOL_CONTAINER.get(containerId);
+			await container.destroy();
+		}
+	}
+
 	async getInstance({
 		location,
 		maxLifetimeInSeconds,
@@ -67,7 +83,7 @@ export class PoolManager extends DrizzleDurableObject<typeof schema, Env> {
 		await container.clearKeepAlive();
 
 		// TODO: Debug call
-		await container.debugWriteData("Hello from PoolManager");
+		await container.setup('Hello from PoolManager');
 
 		if (maxLifetimeInSeconds) {
 			await container.setMaxLifetime(maxLifetimeInSeconds);

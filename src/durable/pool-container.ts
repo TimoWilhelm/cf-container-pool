@@ -10,8 +10,8 @@ export class PoolContainer extends Container<Env> {
 
 	async init(managerId: string): Promise<void> {
 		this.ctx.storage.put('manager', managerId);
-		await super.startAndWaitForPorts();
-		await this.keepAlive();
+		await super.startAndWaitForPorts(this.defaultPort);
+		await this.keepAlive(true);
 	}
 
 	async setMaxLifetime(durationInSeconds: number) {
@@ -23,8 +23,13 @@ export class PoolContainer extends Container<Env> {
 		this.deleteSchedules('keepAlive');
 	}
 
-	private async keepAlive() {
+	private async keepAlive(init?: boolean) {
 		this.renewActivityTimeout();
+		const manager = await this.getPoolManager();
+
+		if (!init) {
+			await manager.reportRunning(this.ctx.id.toString());
+		}
 
 		if (this.ctx.container?.running) {
 			await this.schedule(30, 'keepAlive');
@@ -83,11 +88,7 @@ export class PoolContainer extends Container<Env> {
 		throw new Error('use fetch instead of containerFetch');
 	}
 
-	async debugWriteData(data: string) {
-		if (!this.ctx.container?.running) {
-			throw new Error('Container is not running');
-		}
-
+	async setup(data: string) {
 		super.containerFetch(
 			new Request('https://example.com/admin/update-text', {
 				method: 'POST',
