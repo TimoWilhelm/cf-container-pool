@@ -23,13 +23,6 @@ const app = new OpenAPIHono<{ Bindings: Env }>({
 	},
 });
 
-app.use(
-	basicAuth({
-		username: 'tiwi',
-		password: 'tiwisecrettest',
-	})
-);
-
 app.use(prettyJSON());
 
 app.notFound((c) => {
