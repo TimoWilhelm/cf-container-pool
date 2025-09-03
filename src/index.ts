@@ -52,7 +52,6 @@ app.openapi(
 				content: {
 					'application/json': {
 						schema: z.object({
-							location: z.enum(['wnam', 'enam', 'sam', 'weur', 'eeur', 'apac', 'oc', 'afr', 'me']).optional(),
 							maxLifetimeInSeconds: z.number().int().min(1).max(3600).optional(),
 						}),
 					},
@@ -65,7 +64,13 @@ app.openapi(
 				content: {
 					'application/json': {
 						schema: z.object({
-							id: z.string(),
+							pool: z.object({
+								name: z.string(),
+								id: z.string(),
+							}),
+							instance: z.object({
+								id: z.string(),
+							}),
 						}),
 					},
 				},
@@ -73,18 +78,25 @@ app.openapi(
 		},
 	}),
 	async (c) => {
-		const { location, maxLifetimeInSeconds } = c.req.valid('json');
+		const { maxLifetimeInSeconds } = c.req.valid('json');
 
 		const numPools = parseInt(c.env.NUM_POOLS, 10);
 
 		const randomPool = Math.floor(Math.random() * numPools);
+		const poolName = `pool-${randomPool}`;
 
-		const id = c.env.POOL_MANAGER.idFromName(`pool-${randomPool}`);
-		const stub = c.env.POOL_MANAGER.get(id, { locationHint: location });
-		const instance = await stub.getInstance({ location, maxLifetimeInSeconds });
+		const id = c.env.POOL_MANAGER.idFromName(poolName);
+		const stub = c.env.POOL_MANAGER.get(id);
+		const instanceId = await stub.getInstance({ maxLifetimeInSeconds });
 
 		return c.json({
-			id: instance,
+			pool: {
+				name: poolName,
+				id: id.toString(),
+			},
+			instance: {
+				id: instanceId,
+			},
 		});
 	}
 );

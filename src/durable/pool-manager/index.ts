@@ -48,13 +48,7 @@ export class PoolManager extends DrizzleDurableObject<typeof schema, Env> {
 		}
 	}
 
-	async getInstance({
-		location,
-		maxLifetimeInSeconds,
-	}: {
-		location?: DurableObjectLocationHint;
-		maxLifetimeInSeconds?: number;
-	}): Promise<string> {
+	async getInstance({ maxLifetimeInSeconds }: { maxLifetimeInSeconds?: number }): Promise<string> {
 		const db = await this.getDb();
 		const instance = await db.query.containers.findFirst({
 			columns: { id: true },
@@ -66,7 +60,7 @@ export class PoolManager extends DrizzleDurableObject<typeof schema, Env> {
 		if (instance) {
 			containerId = instance.id;
 		} else {
-			containerId = await this.startContainer(location);
+			containerId = await this.startContainer();
 		}
 
 		await db
@@ -110,13 +104,11 @@ export class PoolManager extends DrizzleDurableObject<typeof schema, Env> {
 		await this.ctx.storage.setAlarm(Date.now() + this.ALARM_DELAY);
 	}
 
-	async startContainer(location?: DurableObjectLocationHint) {
-		console.log(`Attempting to start container in location: ${location}`);
-
-		const containerId = this.env.POOL_CONTAINER.idFromName(`/container/${crypto.randomUUID()}`);
+	async startContainer() {
+		const containerId = this.env.POOL_CONTAINER.idFromName(`/${this.ctx.id.toString()}/${crypto.randomUUID()}`);
 
 		try {
-			const container = this.env.POOL_CONTAINER.get(containerId, { locationHint: location });
+			const container = this.env.POOL_CONTAINER.get(containerId);
 			const startTime = performance.now();
 			await container.init(this.ctx.id.toString());
 			const db = await this.getDb();
