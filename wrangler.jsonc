@@ -7,6 +7,7 @@
 	"name": "container-pool",
 	"main": "src/index.ts",
 	"compatibility_date": "2025-07-05",
+	"compatibility_flags": ["nodejs_compat"],
 	"observability": {
 		"enabled": true,
 	},
@@ -14,6 +15,7 @@
 		"POOL_TARGET_INSTANCES": "30",
 		"POOL_BATCH_SIZE": "10",
 		"POOL_BATCH_SPACING_IN_SECONDS": "10",
+		"NUM_POOLS": "3"
 	},
 	"containers": [
 		{
